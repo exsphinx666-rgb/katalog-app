@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Katalog</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<div class="app">
+  <section id="home" class="view on">
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Cari film..." autocomplete="off">
+    </label>
+    <div class="bar">
+      <span id="count"></span>
+      <div class="sw"><button id="bGrid" class="on">Grid</button><button id="bRow">List</button></div>
+    </div>
+    <div id="status" class="status"></div>
+    <div id="list" class="list grid"></div>
+  </section>
+
+  <section id="detail" class="view">
+    <button class="back" id="back">‹ Kembali</button>
+    <div class="banner" id="dBanner"><span class="code" id="dCode"></span></div>
+    <h1 id="dTitle"></h1>
+    <div class="meta" id="dMeta"></div>
+    <p class="syn" id="dSyn"></p>
+    <button class="btn p" id="watch">Tonton Sekarang</button>
+    <button class="btn s" id="share">Bagikan ke Teman</button>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script src="script.js"></script>
+</body>
+</html>
