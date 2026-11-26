@@ -13,10 +13,18 @@
     <label class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
       <input id="q" type="search" placeholder="Cari film..." autocomplete="off">
-    </label>
+        </label>
+    <div id="chips" class="chips"></div>
     <div class="bar">
       <span id="count"></span>
-      <div class="sw"><button id="bGrid" class="on">Grid</button><button id="bRow">List</button></div>
+      <div class="tools">
+        <select id="sort" class="sort">
+          <option value="baru">Terbaru</option>
+          <option value="lama">Terlama</option>
+          <option value="az">Judul A-Z</option>
+        </select>
+        <div class="sw"><button id="bGrid" class="on">Grid</button><button id="bRow">List</button></div>
+      </div>
     </div>
     <div id="status" class="status"></div>
     <div id="list" class="list grid"></div>
