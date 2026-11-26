@@ -8,6 +8,7 @@ var tg = window.Telegram && window.Telegram.WebApp;
 var initData = tg ? tg.initData : '';
 var $ = function (id) { return document.getElementById(id); };
 var videos = [], mode = 'grid', cur = null, thumbs = {}, toastTimer;
+var cat = 'Semua', sortBy = 'baru';
 var queue = [], active = 0;
 
 function esc(s) {
@@ -81,11 +82,31 @@ var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function 
   });
 }, { rootMargin: '200px' }) : null;
 
+// ---- kategori ----
+function buildChips() {
+  var seen = {}, list = ['Semua'];
+  videos.forEach(function (v) {
+    var k = String(v.kategori || '').trim();
+    if (k && !seen[k]) { seen[k] = 1; list.push(k); }
+  });
+  var box = $('chips');
+  if (list.length < 3) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map(function (k) {
+    return '<button class="chip' + (k === cat ? ' on' : '') + '" data-k="' + esc(k) + '">' + esc(k) + '</button>';
+  }).join('');
+}
+
 // ---- katalog ----
 function render() {
   var q = $('q').value.trim().toLowerCase(), L = $('list');
   var r = videos.filter(function (v) {
+    if (cat !== 'Semua' && String(v.kategori).trim() !== cat) return false;
     return (v.id + ' ' + v.judul + ' ' + v.pemeran).toLowerCase().indexOf(q) > -1;
+  });
+  r.sort(function (a, b) {
+    if (sortBy === 'az') return String(a.judul).localeCompare(String(b.judul), 'id');
+    if (sortBy === 'lama') return a.idx - b.idx;
+    return b.idx - a.idx;
   });
   $('count').textContent = r.length + ' konten';
   L.className = 'list ' + (mode === 'grid' ? 'grid' : 'row');
@@ -138,6 +159,14 @@ $('list').addEventListener('click', function (e) {
   var c = e.target.closest('.card');
   if (c) openDetail(c.getAttribute('data-id'));
 });
+$('chips').addEventListener('click', function (e) {
+  var c = e.target.closest('.chip');
+  if (!c) return;
+  cat = c.getAttribute('data-k');
+  buildChips();
+  render();
+});
+$('sort').onchange = function () { sortBy = this.value; render(); };
 $('q').addEventListener('input', render);
 $('bGrid').onclick = function () { mode = 'grid'; $('bGrid').classList.add('on'); $('bRow').classList.remove('on'); render(); };
 $('bRow').onclick = function () { mode = 'row'; $('bRow').classList.add('on'); $('bGrid').classList.remove('on'); render(); };
@@ -187,6 +216,8 @@ function init() {
   apiGet({ action: 'videos' }).then(function (r) {
     if (!r.ok) throw new Error(r.error);
     videos = r.videos;
+    videos.forEach(function (v, i) { v.idx = i; });
+    buildChips();
     render();
     var sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
     if (sp) openDetail(sp);
