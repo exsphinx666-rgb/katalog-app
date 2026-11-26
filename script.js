@@ -1,5 +1,5 @@
 // ====== PENGATURAN: ubah 3 baris ini ======
-var API_URL = 'https://script.google.com/macros/s/AKfycbxtWwCD9I0hSMHe5iv45EmvJDkaRi8xmVxPL2ioY1IY/dev';   // Web app URL dari Tahap 3
+var API_URL = 'https://script.google.com/macros/s/AKfycbzdmlppfribbSKRUDRqGYW6FM-3Md8xLTAXpwsH_rEmYjGTm7uqzOR30Dax5JsI2W2wmQ/exec';   // Web app URL dari Tahap 3
 var BOT_USERNAME = 'Tahanpelanbot';    // tanpa @, contoh: vlogdimas_bot
 var APP_SHORT = 'katalog';                  // dipakai di Tahap 5
 // ==========================================
