@@ -9,6 +9,8 @@ var initData = tg ? tg.initData : '';
 var $ = function (id) { return document.getElementById(id); };
 var videos = [], mode = 'grid', cur = null, thumbs = {}, toastTimer;
 var cat = 'Semua', sortBy = 'baru';
+var FAV_CHIP = '♥ Favorit';
+var favs = {}, seen = {};
 var queue = [], active = 0;
 
 function esc(s) {
@@ -33,6 +35,56 @@ function toast(m) {
   toastTimer = setTimeout(function () { e.classList.remove('on'); }, 2800);
 }
 function setStatus(t) { $('status').textContent = t; }
+
+// ---- penyimpanan favorit dan riwayat (Telegram CloudStorage) ----
+var useCloud = !!(tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'));
+function storeGet(keys, cb) {
+  if (useCloud) {
+    tg.CloudStorage.getItems(keys, function (err, vals) { cb(err ? {} : (vals || {})); });
+  } else {
+    var o = {};
+    keys.forEach(function (k) {
+      try { o[k] = localStorage.getItem(k) || ''; } catch (e) { o[k] = ''; }
+    });
+    cb(o);
+  }
+}
+function storeSet(key, val) {
+  if (useCloud) {
+    tg.CloudStorage.setItem(key, val, function () {});
+  } else {
+    try { localStorage.setItem(key, val); } catch (e) {}
+  }
+}
+function listToObj(s) {
+  var o = {};
+  String(s || '').split(',').forEach(function (x) {
+    x = x.trim();
+    if (x) o[x] = 1;
+  });
+  return o;
+}
+function objToList(o) { return Object.keys(o).join(','); }
+
+function updateFavBtn() {
+  if (!cur) return;
+  var on = !!favs[cur.id];
+  var b = $('fav');
+  b.textContent = on ? '♥ Tersimpan di Favorit' : '♡ Simpan ke Favorit';
+  b.classList.toggle('on', on);
+}
+function toggleFav() {
+  if (favs[cur.id]) delete favs[cur.id]; else favs[cur.id] = 1;
+  storeSet('fav', objToList(favs));
+  updateFavBtn();
+  buildChips();
+  render();
+}
+function markSeen(id) {
+  if (seen[id]) return;
+  seen[id] = 1;
+  storeSet('seen', objToList(seen));
+}
 
 // ---- komunikasi dengan backend ----
 function apiGet(params) {
@@ -84,14 +136,12 @@ var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function 
 
 // ---- kategori ----
 function buildChips() {
-  var seen = {}, list = ['Semua'];
+  var seenCat = {}, list = ['Semua', FAV_CHIP];
   videos.forEach(function (v) {
     var k = String(v.kategori || '').trim();
-    if (k && !seen[k]) { seen[k] = 1; list.push(k); }
+    if (k && !seenCat[k]) { seenCat[k] = 1; list.push(k); }
   });
-  var box = $('chips');
-  if (list.length < 3) { box.innerHTML = ''; return; }
-  box.innerHTML = list.map(function (k) {
+  $('chips').innerHTML = list.map(function (k) {
     return '<button class="chip' + (k === cat ? ' on' : '') + '" data-k="' + esc(k) + '">' + esc(k) + '</button>';
   }).join('');
 }
@@ -100,7 +150,11 @@ function buildChips() {
 function render() {
   var q = $('q').value.trim().toLowerCase(), L = $('list');
   var r = videos.filter(function (v) {
-    if (cat !== 'Semua' && String(v.kategori).trim() !== cat) return false;
+    if (cat === FAV_CHIP) {
+      if (!favs[v.id]) return false;
+    } else if (cat !== 'Semua' && String(v.kategori).trim() !== cat) {
+      return false;
+    }
     return (v.id + ' ' + v.judul + ' ' + v.pemeran).toLowerCase().indexOf(q) > -1;
   });
   r.sort(function (a, b) {
@@ -112,14 +166,20 @@ function render() {
   L.className = 'list ' + (mode === 'grid' ? 'grid' : 'row');
   if (!r.length) {
     L.innerHTML = '';
-    setStatus(videos.length ? 'Tidak ada hasil. Coba kode, judul, atau nama pemeran lain.' : 'Belum ada konten.');
+    if (cat === FAV_CHIP && !q) {
+      setStatus('Belum ada favorit. Buka sebuah video, lalu tekan Simpan ke Favorit.');
+    } else {
+      setStatus(videos.length ? 'Tidak ada hasil. Coba kode, judul, atau nama pemeran lain.' : 'Belum ada konten.');
+    }
     return;
   }
   setStatus('');
   L.innerHTML = r.map(function (v) {
+    var tag = ((favs[v.id] ? '♥ ' : '') + (seen[v.id] ? '✓' : '')).trim();
     return '<button class="card" data-id="' + esc(v.id) + '">' +
       '<div class="th" style="background-image:' + grad(v.id) + '"' +
       (v.ada_thumb ? ' data-thumb="' + esc(v.id) + '"' : '') + '>' +
+      (tag ? '<span class="bdg">' + tag + '</span>' : '') +
       '<span class="code">' + esc(v.id) + '</span><span class="dur">' + esc(v.durasi) + '</span></div>' +
       '<div class="info"><b>' + esc(v.id) + ' · ' + esc(v.judul) + '</b><small>' + esc(v.pemeran) + '</small></div></button>';
   }).join('');
@@ -145,11 +205,12 @@ function openDetail(id) {
   b.style.backgroundImage = grad(v.id);
   $('dCode').textContent = v.id;
   $('dTitle').textContent = v.id + ' · ' + v.judul;
-  $('dMeta').textContent = v.pemeran + ' • ' + v.durasi;
+  $('dMeta').textContent = v.pemeran + ' • ' + v.durasi + (seen[v.id] ? ' • Sudah ditonton' : '');
   $('dSyn').textContent = v.deskripsi;
   var w = $('watch');
   w.disabled = false;
   w.textContent = 'Tonton Sekarang';
+  updateFavBtn();
   if (v.ada_thumb) loadThumb(v.id, b);
   showView('detail');
 }
@@ -171,6 +232,7 @@ $('q').addEventListener('input', render);
 $('bGrid').onclick = function () { mode = 'grid'; $('bGrid').classList.add('on'); $('bRow').classList.remove('on'); render(); };
 $('bRow').onclick = function () { mode = 'row'; $('bRow').classList.add('on'); $('bGrid').classList.remove('on'); render(); };
 $('back').onclick = goHome;
+$('fav').onclick = toggleFav;
 
 $('watch').onclick = function () {
   var b = $('watch');
@@ -180,6 +242,8 @@ $('watch').onclick = function () {
   apiSend(cur.id).then(function (r) {
     if (!r.ok) throw new Error(r.error || 'Gagal');
     b.textContent = 'Terkirim ✓';
+    markSeen(cur.id);
+    render();
     if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     toast('Video dikirim ke chat bot');
     setTimeout(function () { if (tg) tg.close(); }, 1500);
@@ -213,19 +277,23 @@ function init() {
     return;
   }
   setStatus('Memuat katalog...');
-  apiGet({ action: 'videos' }).then(function (r) {
-    if (!r.ok) throw new Error(r.error);
-    videos = r.videos;
-    videos.forEach(function (v, i) { v.idx = i; });
-    buildChips();
-    render();
-    var sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
-    if (sp) openDetail(sp);
-  }).catch(function (e) {
-    var m = String(e.message || e);
-    setStatus(m.indexOf('Akses ditolak') > -1
-      ? 'Akun Anda belum terdaftar. Hubungi pemilik katalog.'
-      : 'Gagal memuat: ' + m + '. Tutup lalu buka ulang.');
+  storeGet(['fav', 'seen'], function (vals) {
+    favs = listToObj(vals.fav);
+    seen = listToObj(vals.seen);
+    apiGet({ action: 'videos' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      videos = r.videos;
+      videos.forEach(function (v, i) { v.idx = i; });
+      buildChips();
+      render();
+      var sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+      if (sp) openDetail(sp);
+    }).catch(function (e) {
+      var m = String(e.message || e);
+      setStatus(m.indexOf('Akses ditolak') > -1
+        ? 'Akun Anda belum terdaftar. Hubungi pemilik katalog.'
+        : 'Gagal memuat: ' + m + '. Tutup lalu buka ulang.');
+    });
   });
 }
 init();
